@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Panel - INFO STORE</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<style>
+  /* ============ RESET & TOKENS ============ */
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --ink: #1d1d1f; --ink-2: #424245; --ink-3: #86868b;
+    --bg: #fafafa; --bg-soft: #f5f5f7;
+    --line: #d2d2d7; --accent: #1d1d1f;
+    --radius: 20px;
+  }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--ink-2); line-height: 1.5; }
+  h1, h2, h3 { font-family: 'Playfair Display', serif; color: var(--ink); }
+  button { font-family: 'DM Sans', sans-serif; cursor: pointer; border: none; background: none; }
+  a { text-decoration: none; color: inherit; }
+
+  .shell { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+
+  /* ============ LOGIN SCREEN ============ */
+  #loginScreen { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+  .login-box { background: #fff; padding: 48px; border-radius: 24px; border: 1px solid var(--line); box-shadow: 0 10px 40px rgba(0,0,0,0.05); width: 100%; max-width: 420px; text-align: center; }
+  .login-box h1 { font-size: 32px; margin-bottom: 8px; }
+  .login-box p { color: var(--ink-3); font-size: 14px; margin-bottom: 32px; }
+  .form-group { margin-bottom: 20px; text-align: left; }
+  .form-group label { display: block; font-size: 12px; font-weight: 700; color: var(--ink-3); margin-bottom: 8px; text-transform: uppercase; }
+  .form-group input { width: 100%; padding: 16px; border: 1px solid var(--line); border-radius: 12px; font-family: inherit; font-size: 16px; outline: none; background: var(--bg-soft); transition: all 0.2s; }
+  .form-group input:focus { background: #fff; border-color: var(--ink); box-shadow: 0 0 0 4px rgba(0,0,0,0.05); }
+  .btn-submit { width: 100%; padding: 16px; background: var(--ink); color: #fff; border-radius: 12px; font-weight: 700; font-size: 15px; margin-top: 10px; transition: opacity 0.2s; }
+  .btn-submit:disabled { opacity: 0.5; cursor: wait; }
+  .btn-back { display: inline-block; margin-top: 24px; color: #0066cc; font-size: 14px; font-weight: 500; }
+
+  /* ============ DASHBOARD SCREEN ============ */
+  #dashboardScreen { display: none; min-height: 100vh; background: #fafafa; }
+  .admin-nav { background: #fff; border-bottom: 1px solid var(--line); padding: 16px 0; }
+  .admin-nav .shell { display: flex; justify-content: space-between; align-items: center; }
+  .admin-nav h2 { font-size: 22px; }
+  .admin-grid { display: grid; grid-template-columns: 420px 1fr; gap: 40px; padding: 40px 0; align-items: start; }
+  @media (max-width: 900px) { .admin-grid { grid-template-columns: 1fr; } }
+  
+  .admin-card { background: #fff; border-radius: 20px; padding: 32px; border: 1px solid var(--line); box-shadow: 0 4px 20px rgba(0,0,0,0.02); position: sticky; top: 100px; }
+  @media (max-width: 900px) { .admin-card { position: static; } }
+  .admin-card h3 { margin-bottom: 24px; font-size: 22px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  
+  .list-produk { display: grid; gap: 16px; }
+  .item-produk { display: flex; align-items: center; gap: 16px; background: #fff; border-radius: 16px; padding: 16px; border: 1px solid var(--line); transition: all 0.2s; }
+  .item-produk:hover { transform: translateX(5px); box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
+  .item-produk img { width: 64px; height: 64px; border-radius: 12px; object-fit: contain; background: var(--bg-soft); padding: 6px; }
+  .item-info { flex: 1; min-width: 0; }
+  .item-title { font-weight: 700; font-size: 16px; color: var(--ink); }
+  .item-sub { font-size: 13px; color: var(--ink-3); margin-top: 2px; }
+  .item-actions { display: flex; gap: 8px; }
+  .btn-icon { padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; border: 1px solid var(--line); background: #fff; color: var(--ink-2); transition: all 0.2s; }
+  .btn-icon:hover { background: var(--bg-soft); }
+  .btn-icon.del { color: #e11d48; border-color: #fce8e6; background: #fff0f2; }
+  .btn-icon.del:hover { background: #fce8e6; }
+
+  .img-preview { width: 100%; height: 240px; object-fit: contain; border-radius: 16px; margin-top: 12px; display: none; border: 1px solid var(--line); background: var(--bg-soft); padding: 12px; }
+  
+  .toast { position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%) translateY(30px); background: var(--ink); color: #fff; padding: 16px 32px; border-radius: 99px; font-size: 15px; font-weight: 600; opacity: 0; pointer-events: none; transition: all 0.3s; z-index: 9999; box-shadow: 0 15px 40px rgba(0,0,0,0.2); }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- SCREEN 1: LOGIN -->
+<div id="loginScreen">
+  <div class="login-box">
+    <h1>Admin Login</h1>
+    <p>Masukkan kunci akses rahasia Anda</p>
+    <div class="form-group">
+      <label>Kunci Akses</label>
+      <input type="password" id="passInput" placeholder="Ketik kunci di sini...">
+    </div>
+    <button class="btn-submit" id="loginBtn" onclick="cekLogin()">Masuk Dashboard</button>
+    <a href="index.html" class="btn-back">Kembali ke Katalog</a>
+  </div>
+</div>
+
+<!-- SCREEN 2: DASHBOARD -->
+<div id="dashboardScreen">
+  <div class="admin-nav">
+    <div class="shell">
+      <h2>Dashboard Admin</h2>
+      <button class="btn-icon" onclick="logoutAdmin()">Logout</button>
+    </div>
+  </div>
+  
+  <div class="shell">
+    <div class="admin-grid">
+      <!-- Form Input -->
+      <div class="admin-card">
+        <h3 id="formTitle">Tambah Produk</h3>
+        <input type="hidden" id="editId">
+        
+        <div class="row2">
+          <div class="form-group">
+            <label>Brand</label>
+            <input type="text" id="f_brand" list="listBrand" placeholder="cth: Samsung">
+            <datalist id="listBrand"></datalist>
+          </div>
+          <div class="form-group">
+            <label>Seri</label>
+            <input type="text" id="f_series" list="listSeries" placeholder="cth: Galaxy A">
+            <datalist id="listSeries"></datalist>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Tipe HP</label>
+          <input type="text" id="f_tipe" placeholder="cth: Samsung A07">
+        </div>
+
+        <div class="row2">
+          <div class="form-group"><label>RAM</label><input type="text" id="f_ram" placeholder="4 GB"></div>
+          <div class="form-group"><label>Storage</label><input type="text" id="f_storage" placeholder="128 GB"></div>
+        </div>
+
+        <div class="form-group">
+          <label>Catatan (Deskripsi)</label>
+          <textarea id="f_catatan" rows="3" placeholder="Kondisi, kelengkapan, dll..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Foto Produk</label>
+          <input type="file" id="f_foto" accept="image/*">
+          <img id="imgPreview" class="img-preview">
+        </div>
+
+        <button class="btn-submit" id="btnSave" onclick="simpanProduk()">Simpan Produk</button>
+        <button class="btn-icon" id="btnCancel" style="width: 100%; margin-top: 12px; display: none; padding: 16px;" onclick="resetForm()">Batal Edit</button>
+      </div>
+
+      <!-- Daftar Produk -->
+      <div>
+        <h3 style="margin-bottom: 24px; font-size: 22px;">Daftar Produk</h3>
+        <div class="list-produk" id="adminList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// KONFIGURASI SUPABASE
+const SUPABASE_URL = 'https://hppbwlypaxmorhmrafhz.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_C8lcwjO1-ZNSfm5F1VzoA_J1tA_Ejl';
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let selectedFile = null, oldFotoUrl = null;
+
+// ============================================
+// LOGIKA LOGIN
+// ============================================
+async function cekLogin() {
+  const input = document.getElementById('passInput').value;
+  const btn = document.getElementById('loginBtn');
+  
+  if (!input) return alert('Masukkan kunci akses!');
+
+  btn.disabled = true;
+  btn.textContent = 'Memeriksa...';
+
+  try {
+    const { data, error } = await supabase
+      .from('admin_auth')
+      .select('secret_key')
+      .eq('id', 1)
+      .single();
+
+    if (error) throw new Error('Database error');
+
+    if (input === data.secret_key) {
+      localStorage.setItem('isAdmin', 'true');
+      document.getElementById('loginScreen').style.display = 'none';
+      document.getElementById('dashboardScreen').style.display = 'block';
+      loadAdminData(); // Muat data produk
+    } else {
+      alert('Kunci Admin Salah!');
+    }
+  } catch (e) {
+    alert('Gagal terhubung: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Masuk Dashboard';
+  }
+}
+
+function logoutAdmin() {
+  localStorage.removeItem('isAdmin');
+  window.location.reload();
+}
+
+// Cek sesi saat halaman dimuat
+if (localStorage.getItem('isAdmin') === 'true') {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('dashboardScreen').style.display = 'block';
+  loadAdminData();
+}
+
+// ============================================
+// CRUD PRODUK (DASHBOARD)
+// ============================================
+function toast(msg, err = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; 
+  t.style.background = err ? '#e11d48' : '#1d1d1f';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+async function compressImage(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = e => {
+      const img = new Image();
+      img.src = e.target.result;
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const MAX_WIDTH = 800;
+        let scale = img.width > MAX_WIDTH ? MAX_WIDTH / img.width : 1;
+        canvas.width = img.width * scale; canvas.height = img.height * scale;
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(resolve, 'image/jpeg', 0.75);
+      };
+    };
+  });
+}
+
+document.getElementById('f_foto').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (file) {
+    selectedFile = file;
+    document.getElementById('imgPreview').src = URL.createObjectURL(file);
+    document.getElementById('imgPreview').style.display = 'block';
+  }
+});
+
+async function loadAdminData() {
+  const { data, error } = await supabase.from('products').select('*').order('created_at', { ascending: false });
+  if (error) return toast(error.message, true);
+  
+  document.getElementById('listBrand').innerHTML = [...new Set(data.map(p => p.brand))].map(b => `<option value="${b}">`).join('');
+  document.getElementById('listSeries').innerHTML = [...new Set(data.map(p => p.series).filter(Boolean))].map(s => `<option value="${s}">`).join('');
+
+  const list = document.getElementById('adminList');
+  if (!data.length) { list.innerHTML = '<p style="text-align:center; color:var(--ink-3); padding: 20px;">Belum ada produk.</p>'; return; }
+  
+  list.innerHTML = data.map(p => `
+    <div class="item-produk">
+      <img src="${p.foto_url}" alt="">
+      <div class="item-info">
+        <div class="item-title">${p.tipe}</div>
+        <div class="item-sub">${p.brand} • ${p.ram || '-'} / ${p.storage || '-'}</div>
+      </div>
+      <div class="item-actions">
+        <button class="btn-icon" onclick='editProduk(${JSON.stringify(p)})'>Edit</button>
+        <button class="btn-icon del" onclick="hapusProduk(${p.id}, '${p.foto_url}')">Hapus</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function simpanProduk() {
+  const btn = document.getElementById('btnSave');
+  btn.disabled = true; btn.textContent = 'Menyimpan...';
+  
+  try {
+    const editId = document.getElementById('editId').value;
+    const brand = document.getElementById('f_brand').value.trim();
+    const series = document.getElementById('f_series').value.trim();
+    const tipe = document.getElementById('f_tipe').value.trim();
+    
+    if (!brand || !tipe) throw new Error('Brand dan Tipe wajib diisi!');
+    if (!editId && !selectedFile) throw new Error('Pilih foto terlebih dahulu!');
+
+    let fotoUrl = oldFotoUrl;
+
+    if (selectedFile) {
+      const compressedBlob = await compressImage(selectedFile);
+      const fileName = `hp_${Date.now()}.jpg`;
+
+      const { error: upErr } = await supabase.storage.from('images').upload(fileName, compressedBlob, { contentType: 'image/jpeg' });
+      if (upErr) throw new Error(upErr.message);
+
+      const { data: urlData } = supabase.storage.from('images').getPublicUrl(fileName);
+      fotoUrl = urlData.publicUrl;
+
+      if (editId && oldFotoUrl) {
+        await supabase.storage.from('images').remove([oldFotoUrl.split('/').pop()]);
+      }
+    }
+
+    const payload = { brand, series, tipe, ram: document.getElementById('f_ram').value, storage: document.getElementById('f_storage').value, catatan: document.getElementById('f_catatan').value, foto_url: fotoUrl };
+
+    if (editId) {
+      const { error } = await supabase.from('products').update(payload).eq('id', editId);
+      if (error) throw error;
+      toast('Produk berhasil diupdate!');
+    } else {
+      const { error } = await supabase.from('products').insert([payload]);
+      if (error) throw error;
+      toast('Produk berhasil ditambahkan!');
+    }
+
+    resetForm();
+    loadAdminData();
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Simpan Produk';
+  }
+}
+
+function editProduk(p) {
+  document.getElementById('formTitle').textContent = 'Edit Produk';
+  document.getElementById('editId').value = p.id;
+  document.getElementById('f_brand').value = p.brand;
+  document.getElementById('f_series').value = p.series || '';
+  document.getElementById('f_tipe').value = p.tipe;
+  document.getElementById('f_ram').value = p.ram || '';
+  document.getElementById('f_storage').value = p.storage || '';
+  document.getElementById('f_catatan').value = p.catatan || '';
+  
+  oldFotoUrl = p.foto_url;
+  selectedFile = null;
+  document.getElementById('imgPreview').src = p.foto_url;
+  document.getElementById('imgPreview').style.display = 'block';
+  document.getElementById('btnCancel').style.display = 'block';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function hapusProduk(id, fotoUrl) {
+  if (!confirm('Hapus produk ini secara permanen?')) return;
+  
+  if (fotoUrl) {
+    await supabase.storage.from('images').remove([fotoUrl.split('/').pop()]);
+  }
+  const { error } = await supabase.from('products').delete().eq('id', id);
+  if (error) return toast(error.message, true);
+  
+  toast('Produk dihapus!');
+  loadAdminData();
+}
+
+function resetForm() {
+  document.getElementById('formTitle').textContent = 'Tambah Produk';
+  document.getElementById('editId').value = '';
+  document.getElementById('f_brand').value = '';
+  document.getElementById('f_series').value = '';
+  document.getElementById('f_tipe').value = '';
+  document.getElementById('f_ram').value = '';
+  document.getElementById('f_storage').value = '';
+  document.getElementById('f_catatan').value = '';
+  document.getElementById('f_foto').value = '';
+  document.getElementById('imgPreview').style.display = 'none';
+  document.getElementById('btnCancel').style.display = 'none';
+  selectedFile = null; oldFotoUrl = null;
+}
+</script>
+</body>
+</html>
